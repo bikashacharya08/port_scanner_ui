@@ -18,90 +18,114 @@ function App() {
   const startScan = () => {
     if (scanning) return;
     setScanning(true);
-    setLogs(prev => [...prev, `[System] Connecting to scanner engine...`]);
+    setLogs(prev => [...prev, { type: 'sys', msg: 'Connecting to scanner engine...' }]);
     setOpenPorts([]);
 
-    // Connect to WebSocket
     wsRef.current = new WebSocket('ws://localhost:8000/ws/scan');
 
     wsRef.current.onopen = () => {
-      setLogs(prev => [...prev, `[System] Connection established. Transmitting parameters...`]);
+      setLogs(prev => [...prev, { type: 'sys', msg: 'Connection established. Transmitting parameters...' }]);
       wsRef.current.send(JSON.stringify({ target, start_port: startPort, end_port: endPort }));
     };
 
     wsRef.current.onmessage = (event) => {
       const msg = JSON.parse(event.data);
       if (msg.type === 'info') {
-        setLogs(prev => [...prev, `[Info] ${msg.message}`]);
+        setLogs(prev => [...prev, { type: 'info', msg: msg.message }]);
       } else if (msg.type === 'result') {
         const p = msg.data;
-        setLogs(prev => [...prev, `[Alert] Open Port Detected: ${p.port}/tcp (${p.service})`]);
+        setLogs(prev => [...prev, { type: 'alert', msg: `Open Port Detected: ${p.port}/tcp (${p.service})` }]);
         setOpenPorts(prev => [...prev, p]);
       } else if (msg.type === 'done') {
-        setLogs(prev => [...prev, `[System] ${msg.message}`]);
+        setLogs(prev => [...prev, { type: 'sys', msg: msg.message }]);
         setScanning(false);
         wsRef.current.close();
       } else if (msg.type === 'error') {
-        setLogs(prev => [...prev, `[Error] ${msg.message}`]);
+        setLogs(prev => [...prev, { type: 'error', msg: msg.message }]);
         setScanning(false);
         wsRef.current.close();
       }
     };
 
     wsRef.current.onerror = () => {
-      setLogs(prev => [...prev, `[Error] Failed to connect to WebSocket server.`]);
+      setLogs(prev => [...prev, { type: 'error', msg: 'Failed to connect to WebSocket server.' }]);
       setScanning(false);
     };
   };
 
   return (
-    <div className="dashboard">
-      <header className="header">
-        <h1>PORT SCANNER</h1>
-        <div className="status">Status: {scanning ? <span className="active">SCANNING</span> : <span className="idle">IDLE</span>}</div>
+    <div className="dashboard-container">
+      <header className="topbar">
+        <h1>PORT SCANNER ENGINE</h1>
+        <div className="status-badge">
+          <div className={`status-indicator ${scanning ? 'active' : 'idle'}`}></div>
+          {scanning ? 'SCANNING' : 'IDLE'}
+        </div>
       </header>
 
-      <main className="content">
-        <aside className="controls">
-          <div className="input-group">
+      <div className="workspace">
+        <aside className="sidebar">
+          <div className="form-group">
             <label>Target IP/Domain</label>
             <input type="text" value={target} onChange={(e) => setTarget(e.target.value)} disabled={scanning} />
           </div>
-          <div className="input-group">
+          <div className="form-group">
             <label>Start Port</label>
             <input type="number" value={startPort} onChange={(e) => setStartPort(Number(e.target.value))} disabled={scanning} />
           </div>
-          <div className="input-group">
+          <div className="form-group">
             <label>End Port</label>
             <input type="number" value={endPort} onChange={(e) => setEndPort(Number(e.target.value))} disabled={scanning} />
           </div>
-          <button className="scan-btn" onClick={startScan} disabled={scanning}>
-            {scanning ? 'SCANNING...' : 'START SCAN'}
+          <button className="btn-primary" onClick={startScan} disabled={scanning}>
+            {scanning ? 'SCAN IN PROGRESS' : 'INITIALIZE SCAN'}
           </button>
         </aside>
 
-        <section className="results">
-          <h2>Discovered Vulnerabilities ({openPorts.length})</h2>
-          <div className="port-grid">
-            {openPorts.map((p, i) => (
-              <div key={i} className="port-card">
-                <span className="port-num">{p.port}</span>
-                <span className="port-service">{p.service}</span>
-              </div>
-            ))}
+        <main className="main-content">
+          <div className="data-panel">
+            <h2 className="section-title">Discovered Vulnerabilities ({openPorts.length})</h2>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Port</th>
+                  <th>Service Protocol</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {openPorts.length === 0 ? (
+                  <tr>
+                    <td colSpan="3" style={{ textAlign: 'center', padding: '2rem', color: '#64748b' }}>
+                      No open ports detected yet.
+                    </td>
+                  </tr>
+                ) : (
+                  openPorts.map((p, i) => (
+                    <tr key={i}>
+                      <td className="port-cell">{p.port}/tcp</td>
+                      <td className="service-cell">{p.service}</td>
+                      <td className="status-cell">OPEN</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
-        </section>
-      </main>
 
-      <footer className="terminal">
-        <div className="terminal-header">Scan Logs</div>
-        <div className="terminal-body">
-          {logs.map((log, i) => (
-            <div key={i} className="log-line">{log}</div>
-          ))}
-          <div ref={logsEndRef} />
-        </div>
-      </footer>
+          <div className="terminal-panel">
+            <div className="terminal-header">Engine Output Log</div>
+            <div className="terminal-output">
+              {logs.map((log, i) => (
+                <div key={i} className={`log-entry log-${log.type}`}>
+                  [{new Date().toLocaleTimeString()}] {log.msg}
+                </div>
+              ))}
+              <div ref={logsEndRef} />
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
