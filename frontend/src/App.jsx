@@ -57,7 +57,7 @@ function App() {
   return (
     <div className="dashboard">
       <header className="header">
-        <h1>root@sys:~# Port Scanner UI</h1>
+        <h1>PORT SCANNER</h1>
         <div className="status">Status: {scanning ? <span className="active">SCANNING</span> : <span className="idle">IDLE</span>}</div>
       </header>
 
@@ -76,7 +76,7 @@ function App() {
             <input type="number" value={endPort} onChange={(e) => setEndPort(Number(e.target.value))} disabled={scanning} />
           </div>
           <button className="scan-btn" onClick={startScan} disabled={scanning}>
-            {scanning ? 'EXECUTING...' : './start_scan.sh'}
+            {scanning ? 'SCANNING...' : 'START SCAN'}
           </button>
         </aside>
 
@@ -94,7 +94,7 @@ function App() {
       </main>
 
       <footer className="terminal">
-        <div className="terminal-header">Terminal Log Output</div>
+        <div className="terminal-header">Scan Logs</div>
         <div className="terminal-body">
           {logs.map((log, i) => (
             <div key={i} className="log-line">{log}</div>
